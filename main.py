@@ -37,14 +37,14 @@ def show_error(exc):
 class JobDialog(tk.Toplevel):
     def __init__(self, parent,job=None):
         super().__init__(parent)
-        self.title("Cau hinh nguon Excel → JavaScript")
+        self.title("Cấu hình nguồn Excel → JavaScript")
         self.geometry("750x610")
         self.minsize(650,550)
         self.configure(bg=BG)
         self.result=None
         data=job or {}
         self.vars={}
-        fields=[("profile","Dinh dang JS",data.get("profile","History.js")),("folder","Thu muc Excel",data.get("folder","")),("pattern","Loc ten file (*.xlsx)",data.get("pattern","*.xlsx")),("output","File JS dau ra",data.get("output","")),("sheet","Ten sheet (de trong: sheet dau)",data.get("sheet","")),("header_row","Dong tieu de",str(data.get("header_row",1))),("variable","Ten bien JS (chi tuy chinh)",data.get("variable","window.data")),("amount_number_column","Cot gia tri Amount (tuy chon)",data.get("amount_number_column",""))]
+        fields=[("profile","Định dạng JS",data.get("profile","History.js")),("folder","Thư mục Excel",data.get("folder","")),("pattern","Loc ten file (*.xlsx)",data.get("pattern","*.xlsx")),("output","File JS đầu ra",data.get("output","")),("sheet","Ten sheet (de trong: sheet dau)",data.get("sheet","")),("header_row","Dòng tiêu đề",str(data.get("header_row",1))),("variable","Ten bien JS (chi tuy chinh)",data.get("variable","window.data")),("amount_number_column","Cot gia tri Amount (tuy chon)",data.get("amount_number_column",""))]
         wrap=tk.Frame(self,bg=BG,padx=20,pady=17);wrap.pack(fill="both",expand=True)
         tk.Label(wrap,text="CẤU HÌNH NGUỒN DỮ LIỆU",fg=TXT,bg=BG,font=("Segoe UI",16,"bold")).pack(anchor="w",pady=(0,14))
         for key,title,val in fields:
@@ -55,8 +55,8 @@ class JobDialog(tk.Toplevel):
                 widget=ttk.Combobox(row,textvariable=var,values=list(PROFILES.keys()),state="readonly")
             else:widget=ttk.Entry(row,textvariable=var)
             widget.pack(side="left",fill="x",expand=True)
-            if key=="folder":ttk.Button(row,text="Chon",command=lambda: self.pick_folder()).pack(side="left",padx=(7,0))
-            if key=="output":ttk.Button(row,text="Chon",command=lambda: self.pick_output()).pack(side="left",padx=(7,0))
+            if key=="folder":ttk.Button(row,text="Chọn",command=lambda: self.pick_folder()).pack(side="left",padx=(7,0))
+            if key=="output":ttk.Button(row,text="Chọn",command=lambda: self.pick_output()).pack(side="left",padx=(7,0))
         self.enabled=tk.BooleanVar(value=data.get("enabled",True))
         self.strict=tk.BooleanVar(value=data.get("strict",True))
         self.numbers=tk.BooleanVar(value=data.get("keep_numbers",False))
@@ -65,15 +65,16 @@ class JobDialog(tk.Toplevel):
         ttk.Checkbutton(wrap,text="Giu kieu so Excel (mac dinh la chuoi giong VBA)",variable=self.numbers).pack(anchor="w",pady=2)
         tk.Label(wrap,text="Luu y: Request.js can cot File Name; Database co the co cot trung ten.\nFile .xls doi sang .xlsx truoc khi chuyen. Chi ghi file JS vao duong dan ban chon.",fg=MUTED,bg=BG,justify="left",font=("Segoe UI",9)).pack(anchor="w",pady=(9,3))
         buttons=tk.Frame(wrap,bg=BG);buttons.pack(side="bottom",fill="x",pady=(12,0))
-        ttk.Button(buttons,text="Huy",command=self.destroy).pack(side="right",padx=5)
-        ttk.Button(buttons,text="Luu cau hinh",command=self.finish).pack(side="right")
+        ttk.Button(buttons,text="Hủy",command=self.destroy).pack(side="right",padx=5)
+        ttk.Button(buttons,text="Lưu cấu hình",command=self.finish).pack(side="right")
         self.transient(parent);self.grab_set();self.focus_force()
 
     def pick_folder(self):
         folder=filedialog.askdirectory(parent=self)
         if folder:self.vars["folder"].set(folder)
     def pick_output(self):
-        path=filedialog.asksaveasfilename(parent=self,defaultextension=".js",filetypes=[("JavaScript","*.js"),("All files","*.*")])
+        profile=self.vars["profile"].get()
+        path=filedialog.asksaveasfilename(parent=self,initialfile=profile if profile!="Tuy chinh" else "data.js",filetypes=[("All files","*.*"),("JavaScript","*.js")])
         if path:self.vars["output"].set(path)
     def finish(self):
         values={k:v.get().strip() for k,v in self.vars.items()}
@@ -82,7 +83,7 @@ class JobDialog(tk.Toplevel):
         if not values["pattern"]:values["pattern"]="*.xlsx"
         try:values["header_row"]=int(values["header_row"]);assert values["header_row"]>0
         except Exception:
-            messagebox.showerror("Loi","Dong tieu de phai la so nguyen duong",parent=self);return
+            messagebox.showerror("Loi","Dòng tiêu đề phai la so nguyen duong",parent=self);return
         values["enabled"]=self.enabled.get();values["strict"]=self.strict.get();values["keep_numbers"]=self.numbers.get()
         self.result=values;self.destroy()
 
@@ -90,7 +91,7 @@ class JobDialog(tk.Toplevel):
 class App:
     def __init__(self,hidden=False):
         self.cfg=load();set_palette(self.cfg.get("theme","dark"));self.root=tk.Tk();self.root.title(APP_NAME)
-        self.root.geometry("1140x740");self.root.minsize(950,560);self.root.configure(bg=BG)
+        self.root.geometry("1380x820");self.root.minsize(1000,650);self.root.configure(bg=BG)
         self.queue=queue.Queue();self.stop=threading.Event();self.busy=set();self.pending={};self.last_converted={};self.seen={};self.pending_since={};self.tray=None;self.tray_available=False
         self.ui()
         self.root.protocol("WM_DELETE_WINDOW",self.hide)
@@ -103,7 +104,12 @@ class App:
     def ui(self):
         self.apply_styles()
         main=tk.Frame(self.root,bg=BG,padx=24,pady=18);main.pack(fill="both",expand=True)
-        self.build_ui(main)
+        side=tk.Frame(main,bg=SURFACE,padx=12,pady=16,highlightbackground=LINE,highlightthickness=1);side.pack(side="left",fill="y",padx=(0,16))
+        tk.Label(side,text="SAP → JS",bg=SURFACE,fg=ACCENT,font=("Segoe UI",20,"bold")).pack(anchor="w",pady=(0,20))
+        for label,fn in [("⌂ Tổng quan",lambda:self.tree.focus_set()),("+ Thêm nguồn",self.add_job),("⚙ Cấu hình nguồn",self.edit_job),("▣ Nơi lưu JS",self.edit_output),("↻ Kiểm tra Excel",self.check_now),("▶ Chuyển tất cả",self.run_all),("≡ Nhật ký",self.open_log)]:
+            ttk.Button(side,text=label,command=fn).pack(fill="x",pady=4)
+        content=tk.Frame(main,bg=BG);content.pack(side="left",fill="both",expand=True)
+        self.build_ui(content)
 
     def apply_styles(self):
         style=ttk.Style(self.root)
@@ -125,7 +131,7 @@ class App:
         tk.Label(main,text="Đọc Excel xuất từ SAP, chuyển đúng định dạng JS, theo dõi nguồn và thông báo cập nhật.",bg=BG,fg=MUTED,font=("Segoe UI",11)).pack(anchor="w",pady=(3,16))
         cards=tk.Frame(main,bg=BG);cards.pack(fill="x",pady=(0,16))
         self.stats={}
-        for title,key in [("NGUỒN CẤU HÌNH","jobs"),("CHỜ CẬP NHẬT","pending"),("ĐÃ CHUYỂN PHIÊN NÀY","converted")]:
+        for title,key in [("▣ NGUỒN CẤU HÌNH","jobs"),("◷ CHỜ CẬP NHẬT","pending"),("✓ ĐÃ CHUYỂN PHIÊN NÀY","converted")]:
             box=tk.Frame(cards,bg=SURFACE,padx=16,pady=10,highlightbackground=LINE,highlightthickness=1);box.pack(side="left",fill="x",expand=True,padx=(0,10))
             tk.Label(box,text=title,fg=MUTED,bg=SURFACE,font=("Segoe UI",9,"bold")).pack(anchor="w")
             value=tk.Label(box,text="0",fg=TXT,bg=SURFACE,font=("Segoe UI",22,"bold"));value.pack(anchor="w")
@@ -140,6 +146,9 @@ class App:
             self.tree.heading(k,text=title);self.tree.column(k,width=width,minwidth=100,stretch=k in ("folder","output"))
         self.tree.tag_configure("pending",foreground=WARN)
         self.tree.tag_configure("ready",foreground=TXT)
+        self.tree.tag_configure("success",foreground=GOOD)
+        self.tree.tag_configure("busy",foreground=ACCENT)
+        self.tree.tag_configure("disabled",foreground=MUTED)
         self.tree.pack(side="left",fill="both",expand=True)
         scrollbar=ttk.Scrollbar(table_frame,orient="vertical",command=self.tree.yview);scrollbar.pack(side="right",fill="y");self.tree.configure(yscrollcommand=scrollbar.set)
         self.tree.bind("<Double-1>",lambda _:self.edit_job())
@@ -151,13 +160,37 @@ class App:
         self.theme_choice=tk.StringVar(value=self.cfg.get("theme","dark"))
         theme=ttk.Combobox(opts,textvariable=self.theme_choice,values=("light","dark"),state="readonly",width=8)
         theme.pack(side="left",padx=5);theme.bind("<<ComboboxSelected>>",self.change_theme)
+        ttk.Button(opts,text="☀ / ☾",command=self.toggle_theme).pack(side="left")
         ttk.Button(opts,text="Mở thư mục log",command=self.open_log).pack(side="right")
+        self.progress=ttk.Progressbar(main,mode="indeterminate");self.progress.pack(fill="x",pady=(0,6))
+        self.progress_running=False
         bottom=tk.Frame(main,bg=BG);bottom.pack(fill="x")
         tk.Label(bottom,text="NHẬT KÝ HOẠT ĐỘNG",bg=BG,fg=MUTED,font=("Segoe UI",10,"bold")).pack(anchor="w",pady=(0,5))
         self.logbox=tk.Text(bottom,height=5,bg=SURFACE,fg=TXT,insertbackground=TXT,borderwidth=0,padx=10,pady=8,font=("Consolas",9),state="disabled")
         self.logbox.pack(fill="x")
         self.refresh()
         self.log("Sẵn sàng. Chọn thư mục Excel và nơi xuất file JS ở từng nguồn.")
+
+    def toggle_theme(self):
+        self.theme_choice.set("light" if self.cfg.get("theme","dark")=="dark" else "dark")
+        self.change_theme()
+
+    def output_conflict(self,path,exclude=None):
+        if not path:return False
+        target=os.path.normcase(str(Path(path).resolve()))
+        return any(j.get("id")!=exclude and j.get("output") and os.path.normcase(str(Path(j["output"]).resolve()))==target for j in self.cfg["jobs"])
+
+    def edit_output(self):
+        job=self.chosen()
+        if not job:
+            messagebox.showinfo("Nơi lưu JS","Chọn một nguồn trong bảng trước.");return
+        old=job.get("output")
+        filename=Path(old).name if old else (job["profile"] if job["profile"]!="Tuy chinh" else "data.js")
+        path=filedialog.asksaveasfilename(parent=self.root,initialfile=filename,initialdir=str(Path(old).parent) if old else None,filetypes=[("All files","*.*"),("JavaScript","*.js")])
+        if not path:return
+        if self.output_conflict(path,job["id"]):
+            messagebox.showerror("Trùng đường dẫn","Một nguồn khác đã sử dụng file này.");return
+        job["output"]=path;self.persist();self.log("Đã chọn nơi lưu "+job["profile"]+": "+path)
 
     def change_theme(self,event=None):
         old = PALETTES.get(self.cfg.get("theme","dark"), PALETTES["dark"])
@@ -176,6 +209,9 @@ class App:
         self.apply_styles()
         self.tree.tag_configure("pending",foreground=WARN)
         self.tree.tag_configure("ready",foreground=TXT)
+        self.tree.tag_configure("success",foreground=GOOD)
+        self.tree.tag_configure("busy",foreground=ACCENT)
+        self.tree.tag_configure("disabled",foreground=MUTED)
         self.persist()
 
     def log(self,msg):
@@ -191,12 +227,16 @@ class App:
         for item in self.tree.get_children():self.tree.delete(item)
         for job in self.cfg.get("jobs",[]):
             ident=str(job["id"])
-            status="Tắt" if not job.get("enabled",True) else ("⚠ Có Excel mới" if ident in self.pending else "Đang theo dõi" if job.get("folder") and job.get("output") else "Chưa cấu hình")
-            self.tree.insert("", "end",iid=ident,values=(job.get("profile"),job.get("folder") or "Chưa chọn",job.get("pattern"),job.get("output") or "Chưa chọn",status),tags=("pending" if ident in self.pending else "ready",))
+            status,tag=("Tắt","disabled") if not job.get("enabled",True) else ("Đang chuyển đổi","busy") if ident in self.busy else ("⚠ Có Excel mới","pending") if ident in self.pending else ("✓ Đã cập nhật","success") if ident in self.last_converted else ("Đang theo dõi","success") if job.get("folder") and job.get("output") else ("Chưa cấu hình","disabled")
+            self.tree.insert("", "end",iid=ident,values=(job.get("profile"),job.get("folder") or "Chưa chọn",job.get("pattern"),job.get("output") or "Chưa chọn",status),tags=(tag,))
         if selected and self.tree.exists(selected):self.tree.selection_set(selected)
         self.stats["jobs"].config(text=str(len(self.cfg["jobs"])))
         self.stats["pending"].config(text=str(len(self.pending)))
         self.stats["converted"].config(text=str(len(self.last_converted)))
+        if self.busy and not self.progress_running:
+            self.progress.start(12);self.progress_running=True
+        elif not self.busy and self.progress_running:
+            self.progress.stop();self.progress_running=False
 
     def selected_id(self):
         a=self.tree.selection();return a[0] if a else None
@@ -207,6 +247,8 @@ class App:
     def add_job(self):
         d=JobDialog(self.root);self.root.wait_window(d)
         if d.result:
+            if self.output_conflict(d.result["output"]):
+                messagebox.showerror("Trùng đường dẫn","Một nguồn khác đã sử dụng file này.");return
             d.result["id"]=max([j["id"] for j in self.cfg["jobs"]]+[0])+1
             self.cfg["jobs"].append(d.result);self.persist();self.log("Đã thêm nguồn: "+d.result["profile"])
     def edit_job(self):
@@ -215,6 +257,8 @@ class App:
             messagebox.showinfo("Chọn nguồn","Chọn một nguồn dữ liệu để chỉnh sửa.");return
         d=JobDialog(self.root,old);self.root.wait_window(d)
         if d.result:
+            if self.output_conflict(d.result["output"],old["id"]):
+                messagebox.showerror("Trùng đường dẫn","Một nguồn khác đã sử dụng file này.");return
             d.result["id"]=old["id"]
             self.cfg["jobs"][self.cfg["jobs"].index(old)]=d.result
             ident=str(old["id"]);self.seen.pop(ident,None);self.pending.pop(ident,None)
@@ -309,6 +353,7 @@ class App:
         if src is None:
             self.log("Không tìm thấy Excel cho "+job["profile"]);return
         self.busy.add(ident)
+        self.refresh()
         def worker():
             try:
                 result=write_atomic(src,Path(job["output"]),job["profile"],variable=job.get("variable","window.data"),sheet=job.get("sheet",""),header_row=int(job.get("header_row",1)),strict=bool(job.get("strict",True)),keep_numbers=bool(job.get("keep_numbers",False)),amount_number_column=job.get("amount_number_column",""))
