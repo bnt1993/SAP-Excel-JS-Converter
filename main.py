@@ -44,15 +44,15 @@ class JobDialog(tk.Toplevel):
         self.result=None
         data=job or {}
         self.vars={}
-        fields=[("profile","Định dạng JS",data.get("profile","History.js")),("folder","Thư mục Excel",data.get("folder","")),("pattern","Loc ten file (*.xlsx)",data.get("pattern","*.xlsx")),("output","File JS đầu ra",data.get("output","")),("sheet","Ten sheet (de trong: sheet dau)",data.get("sheet","")),("header_row","Dòng tiêu đề",str(data.get("header_row",1))),("variable","Ten bien JS (chi tuy chinh)",data.get("variable","window.data")),("amount_number_column","Cot gia tri Amount (tuy chon)",data.get("amount_number_column",""))]
+        fields=[("profile","Định dạng JS",data.get("profile","History.js")),("folder","Thư mục Excel",data.get("folder","")),("pattern","Lọc tên tệp (*.xlsx)",data.get("pattern","*.xlsx")),("output","Tệp JS đầu ra",data.get("output","")),("sheet","Tên trang tính (trống: trang đầu)",data.get("sheet","")),("header_row","Dòng tiêu đề",str(data.get("header_row",1))),("variable","Tên biến JS (chỉ tùy chỉnh)",data.get("variable","window.data")),("amount_number_column","Cột giá trị Amount (tùy chọn)",data.get("amount_number_column",""))]
         wrap=tk.Frame(self,bg=BG,padx=20,pady=17);wrap.pack(fill="both",expand=True)
         tk.Label(wrap,text="CẤU HÌNH NGUỒN DỮ LIỆU",fg=TXT,bg=BG,font=("Segoe UI",16,"bold")).pack(anchor="w",pady=(0,14))
         for key,title,val in fields:
             row=tk.Frame(wrap,bg=BG);row.pack(fill="x",pady=4)
             tk.Label(row,text=title,fg=MUTED,bg=BG,width=31,anchor="w",font=("Segoe UI",10)).pack(side="left")
-            var=tk.StringVar(value=val);self.vars[key]=var
+            var=tk.StringVar(value="Tùy chỉnh" if key=="profile" and val=="Tuy chinh" else val);self.vars[key]=var
             if key=="profile":
-                widget=ttk.Combobox(row,textvariable=var,values=list(PROFILES.keys()),state="readonly")
+                widget=ttk.Combobox(row,textvariable=var,values=[p if p!="Tuy chinh" else "Tùy chỉnh" for p in PROFILES],state="readonly")
             else:widget=ttk.Entry(row,textvariable=var)
             widget.pack(side="left",fill="x",expand=True)
             if key=="folder":ttk.Button(row,text="Chọn",command=lambda: self.pick_folder()).pack(side="left",padx=(7,0))
@@ -60,10 +60,10 @@ class JobDialog(tk.Toplevel):
         self.enabled=tk.BooleanVar(value=data.get("enabled",True))
         self.strict=tk.BooleanVar(value=data.get("strict",True))
         self.numbers=tk.BooleanVar(value=data.get("keep_numbers",False))
-        ttk.Checkbutton(wrap,text="Kich hoat theo doi nguon nay",variable=self.enabled).pack(anchor="w",pady=(10,2))
-        ttk.Checkbutton(wrap,text="Kiem tra dung thu tu / so cot cua dinh dang goc",variable=self.strict).pack(anchor="w",pady=2)
-        ttk.Checkbutton(wrap,text="Giu kieu so Excel (mac dinh la chuoi giong VBA)",variable=self.numbers).pack(anchor="w",pady=2)
-        tk.Label(wrap,text="Luu y: Request.js can cot File Name; Database co the co cot trung ten.\nFile .xls doi sang .xlsx truoc khi chuyen. Chi ghi file JS vao duong dan ban chon.",fg=MUTED,bg=BG,justify="left",font=("Segoe UI",9)).pack(anchor="w",pady=(9,3))
+        ttk.Checkbutton(wrap,text="Bật theo dõi nguồn này",variable=self.enabled).pack(anchor="w",pady=(10,2))
+        ttk.Checkbutton(wrap,text="Kiểm tra thứ tự và số cột theo định dạng gốc",variable=self.strict).pack(anchor="w",pady=2)
+        ttk.Checkbutton(wrap,text="Giữ kiểu số Excel (mặc định là văn bản như VBA)",variable=self.numbers).pack(anchor="w",pady=2)
+        tk.Label(wrap,text="Lưu ý: Request.js cần cột File Name; Database có thể có cột trùng tên.\nĐổi tệp .xls sang .xlsx trước khi chuyển. Chỉ ghi JS vào đường dẫn đã chọn.",fg=MUTED,bg=BG,justify="left",font=("Segoe UI",9)).pack(anchor="w",pady=(9,3))
         buttons=tk.Frame(wrap,bg=BG);buttons.pack(side="bottom",fill="x",pady=(12,0))
         ttk.Button(buttons,text="Hủy",command=self.destroy).pack(side="right",padx=5)
         ttk.Button(buttons,text="Lưu cấu hình",command=self.finish).pack(side="right")
@@ -73,24 +73,25 @@ class JobDialog(tk.Toplevel):
         folder=filedialog.askdirectory(parent=self)
         if folder:self.vars["folder"].set(folder)
     def pick_output(self):
-        profile=self.vars["profile"].get()
-        path=filedialog.asksaveasfilename(parent=self,initialfile=profile if profile!="Tuy chinh" else "data.js",filetypes=[("All files","*.*"),("JavaScript","*.js")])
+        profile=self.vars["profile"].get().replace("Tùy chỉnh","Tuy chinh")
+        path=filedialog.asksaveasfilename(parent=self,initialfile=profile if profile!="Tuy chinh" else "data.js",filetypes=[("Tất cả tệp","*.*"),("JavaScript","*.js")])
         if path:self.vars["output"].set(path)
     def finish(self):
         values={k:v.get().strip() for k,v in self.vars.items()}
+        if values["profile"]=="Tùy chỉnh":values["profile"]="Tuy chinh"
         if not values["folder"] or not values["output"]:
-            messagebox.showwarning("Thieu duong dan","Chon thu muc Excel va file JS dau ra.",parent=self);return
+            messagebox.showwarning("Thiếu đường dẫn","Chọn thư mục Excel và tệp JS đầu ra.",parent=self);return
         if not values["pattern"]:values["pattern"]="*.xlsx"
         try:values["header_row"]=int(values["header_row"]);assert values["header_row"]>0
         except Exception:
-            messagebox.showerror("Loi","Dòng tiêu đề phai la so nguyen duong",parent=self);return
+            messagebox.showerror("Lỗi","Dòng tiêu đề phải là số nguyên dương",parent=self);return
         values["enabled"]=self.enabled.get();values["strict"]=self.strict.get();values["keep_numbers"]=self.numbers.get()
         self.result=values;self.destroy()
 
 
 class App:
     def __init__(self,hidden=False):
-        self.cfg=load();set_palette(self.cfg.get("theme","dark"));self.root=tk.Tk();self.root.title(APP_NAME)
+        self.cfg=load();set_palette(self.cfg.get("theme","dark"));self.root=tk.Tk();self.root.title("SAP – Chuyển đổi Excel sang JS")
         self.root.geometry("1380x820");self.root.minsize(1000,650);self.root.configure(bg=BG)
         self.queue=queue.Queue();self.stop=threading.Event();self.busy=set();self.pending={};self.last_converted={};self.seen={};self.pending_since={};self.tray=None;self.tray_available=False
         self.ui()
@@ -117,16 +118,18 @@ class App:
         style.configure("Treeview",background=SURFACE,fieldbackground=SURFACE,foreground=TXT,borderwidth=0,rowheight=37,font=("Segoe UI",10))
         style.configure("Treeview.Heading",background=SURFACE,foreground=TXT,relief="flat",font=("Segoe UI",10,"bold"))
         style.map("Treeview",background=[("selected","#275b8e")],foreground=[("selected","white")])
-        style.configure("TButton",font=("Segoe UI",10),padding=9,background="#234565",foreground="white")
-        style.map("TButton",background=[("active","#326b98")])
-        style.configure("TEntry",padding=5,fieldbackground="#eaf2fc",foreground="#15253b")
-        style.configure("TCombobox",padding=5)
+        style.configure("TButton",font=("Segoe UI",10),padding=9,background=SURFACE,foreground=TXT,bordercolor=LINE)
+        style.map("TButton",background=[("active",LINE)])
+        style.configure("TEntry",padding=5,fieldbackground=SURFACE,foreground=TXT,insertcolor=TXT)
+        style.configure("TCombobox",padding=5,fieldbackground=SURFACE,foreground=TXT,background=SURFACE,arrowcolor=TXT)
+        style.map("TCombobox",fieldbackground=[("readonly",SURFACE)],foreground=[("readonly",TXT)])
+        style.configure("Horizontal.TProgressbar",background=ACCENT,troughcolor=SURFACE,bordercolor=LINE)
         style.configure("TCheckbutton",background=BG,foreground=TXT,font=("Segoe UI",10))
         style.map("TCheckbutton",background=[("active",BG)],foreground=[("active",TXT)])
     def build_ui(self,main):
         top=tk.Frame(main,bg=BG);top.pack(fill="x")
         tk.Label(top,text="SAP  /  EXCEL → JS",bg=BG,fg=TXT,font=("Segoe UI",22,"bold")).pack(side="left")
-        tk.Label(top,text="  •  Windows background utility",bg=BG,fg=MUTED,font=("Segoe UI",11)).pack(side="left",pady=7)
+        tk.Label(top,text="  •  Tiện ích chạy nền",bg=BG,fg=MUTED,font=("Segoe UI",11)).pack(side="left",pady=7)
         self.state_lbl=tk.Label(top,text="● ĐANG THEO DÕI",bg=BG,fg=GOOD,font=("Segoe UI",10,"bold"));self.state_lbl.pack(side="right")
         tk.Label(main,text="Đọc Excel xuất từ SAP, chuyển đúng định dạng JS, theo dõi nguồn và thông báo cập nhật.",bg=BG,fg=MUTED,font=("Segoe UI",11)).pack(anchor="w",pady=(3,16))
         cards=tk.Frame(main,bg=BG);cards.pack(fill="x",pady=(0,16))
@@ -137,31 +140,34 @@ class App:
             value=tk.Label(box,text="0",fg=TXT,bg=SURFACE,font=("Segoe UI",22,"bold"));value.pack(anchor="w")
             self.stats[key]=value
         buttons=tk.Frame(main,bg=BG);buttons.pack(fill="x",pady=(0,10))
-        for title,fn in [("+ Thêm nguồn",self.add_job),("Sửa cấu hình",self.edit_job),("Xóa nguồn",self.delete_job),("Kiểm tra ngay",self.check_now),("Chuyển đổi đã chọn",self.run_selected),("Chuyển tất cả",self.run_all)]:
+        for title,fn in [("+ Thêm nguồn",self.add_job),("Sửa cấu hình",self.edit_job),("Nơi lưu JS",self.edit_output),("Xóa nguồn",self.delete_job),("Chuyển đã chọn",self.run_selected)]:
             ttk.Button(buttons,text=title,command=fn).pack(side="left",padx=(0,8))
+        tk.Label(main,text="NGUỒN DỮ LIỆU  •  Chọn một dòng để chỉnh sửa đường dẫn",bg=BG,fg=MUTED,font=("Segoe UI",10,"bold")).pack(anchor="w",pady=(2,8))
         table_frame=tk.Frame(main,bg=BG);table_frame.pack(fill="both",expand=True)
+        table_frame.grid_rowconfigure(0,weight=1);table_frame.grid_columnconfigure(0,weight=1)
         cols=("profile","folder","pattern","output","status")
         self.tree=ttk.Treeview(table_frame,columns=cols,show="headings",selectmode="browse",height=10)
-        for k,title,width in [("profile","ĐỊNH DẠNG",130),("folder","THƯ MỤC EXCEL",260),("pattern","BỘ LỌC TÊN",160),("output","FILE JS ĐẦU RA",280),("status","TRẠNG THÁI",200)]:
+        for k,title,width in [("profile","ĐỊNH DẠNG",130),("folder","THƯ MỤC EXCEL",260),("pattern","BỘ LỌC TÊN",160),("output","TỆP JS ĐẦU RA",280),("status","TRẠNG THÁI",200)]:
             self.tree.heading(k,text=title);self.tree.column(k,width=width,minwidth=100,stretch=k in ("folder","output"))
         self.tree.tag_configure("pending",foreground=WARN)
         self.tree.tag_configure("ready",foreground=TXT)
         self.tree.tag_configure("success",foreground=GOOD)
         self.tree.tag_configure("busy",foreground=ACCENT)
         self.tree.tag_configure("disabled",foreground=MUTED)
-        self.tree.pack(side="left",fill="both",expand=True)
-        scrollbar=ttk.Scrollbar(table_frame,orient="vertical",command=self.tree.yview);scrollbar.pack(side="right",fill="y");self.tree.configure(yscrollcommand=scrollbar.set)
+        self.tree.grid(row=0,column=0,sticky="nsew")
+        scrollbar=ttk.Scrollbar(table_frame,orient="vertical",command=self.tree.yview);scrollbar.grid(row=0,column=1,sticky="ns");self.tree.configure(yscrollcommand=scrollbar.set)
+        horizontal=ttk.Scrollbar(table_frame,orient="horizontal",command=self.tree.xview);horizontal.grid(row=1,column=0,sticky="ew");self.tree.configure(xscrollcommand=horizontal.set)
         self.tree.bind("<Double-1>",lambda _:self.edit_job())
         opts=tk.Frame(main,bg=BG);opts.pack(fill="x",pady=(14,9))
         self.autostart=tk.BooleanVar(value=self.cfg.get("start_with_windows",False))
         self.auto=tk.BooleanVar(value=self.cfg.get("auto_convert",False))
-        ttk.Checkbutton(opts,text="Khởi động cùng Windows",variable=self.autostart,command=self.toggle_startup).pack(side="left",padx=(0,24))
+        ttk.Checkbutton(opts,text="Khởi động cùng Windows",variable=self.autostart,command=self.toggle_startup).pack(side="left",padx=(0,10))
         ttk.Checkbutton(opts,text="Tự động chuyển đổi khi có file mới",variable=self.auto,command=self.toggle_auto).pack(side="left",padx=(0,24))
-        self.theme_choice=tk.StringVar(value=self.cfg.get("theme","dark"))
-        theme=ttk.Combobox(opts,textvariable=self.theme_choice,values=("light","dark"),state="readonly",width=8)
+        self.theme_choice=tk.StringVar(value="Sáng" if self.cfg.get("theme")=="light" else "Tối")
+        theme=ttk.Combobox(opts,textvariable=self.theme_choice,values=("Sáng","Tối"),state="readonly",width=8)
         theme.pack(side="left",padx=5);theme.bind("<<ComboboxSelected>>",self.change_theme)
         ttk.Button(opts,text="☀ / ☾",command=self.toggle_theme).pack(side="left")
-        ttk.Button(opts,text="Mở thư mục log",command=self.open_log).pack(side="right")
+        ttk.Button(opts,text="Mở thư mục nhật ký",command=self.open_log).pack(side="right")
         self.progress=ttk.Progressbar(main,mode="indeterminate");self.progress.pack(fill="x",pady=(0,6))
         self.progress_running=False
         bottom=tk.Frame(main,bg=BG);bottom.pack(fill="x")
@@ -172,7 +178,7 @@ class App:
         self.log("Sẵn sàng. Chọn thư mục Excel và nơi xuất file JS ở từng nguồn.")
 
     def toggle_theme(self):
-        self.theme_choice.set("light" if self.cfg.get("theme","dark")=="dark" else "dark")
+        self.theme_choice.set("Sáng" if self.cfg.get("theme","dark")=="dark" else "Tối")
         self.change_theme()
 
     def output_conflict(self,path,exclude=None):
@@ -186,7 +192,7 @@ class App:
             messagebox.showinfo("Nơi lưu JS","Chọn một nguồn trong bảng trước.");return
         old=job.get("output")
         filename=Path(old).name if old else (job["profile"] if job["profile"]!="Tuy chinh" else "data.js")
-        path=filedialog.asksaveasfilename(parent=self.root,initialfile=filename,initialdir=str(Path(old).parent) if old else None,filetypes=[("All files","*.*"),("JavaScript","*.js")])
+        path=filedialog.asksaveasfilename(parent=self.root,initialfile=filename,initialdir=str(Path(old).parent) if old else None,filetypes=[("Tất cả tệp","*.*"),("JavaScript","*.js")])
         if not path:return
         if self.output_conflict(path,job["id"]):
             messagebox.showerror("Trùng đường dẫn","Một nguồn khác đã sử dụng file này.");return
@@ -194,7 +200,7 @@ class App:
 
     def change_theme(self,event=None):
         old = PALETTES.get(self.cfg.get("theme","dark"), PALETTES["dark"])
-        name = self.theme_choice.get()
+        name = "light" if self.theme_choice.get()=="Sáng" else "dark"
         self.cfg["theme"] = name
         set_palette(name)
         colors = dict(zip(old, PALETTES[name]))
@@ -275,7 +281,7 @@ class App:
             if not set_autostart(on):raise RuntimeError("Chỉ hỗ trợ trên Windows")
             self.cfg["start_with_windows"]=on;self.persist();self.log("Khởi động Windows: "+("BẬT" if on else "TẮT"))
         except Exception as exc:
-            self.autostart.set(not on);messagebox.showerror("Windows Startup",show_error(exc))
+            self.autostart.set(not on);messagebox.showerror("Khởi động cùng Windows",show_error(exc))
     def toggle_auto(self):
         self.cfg["auto_convert"]=self.auto.get();self.persist()
     def open_log(self):
